@@ -9,7 +9,10 @@
 <body>
 
 <header>
-    <button onclick="openBestiaryModal()" style="padding: 10px; background: #8e44ad; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-left: 10px;">📖 적 도감</button>
+    <div class="game-actions">
+        <a href="/" class="game-back-link" aria-label="메인화면으로 돌아가기">← 돌아가기</a>
+        <button onclick="openBestiaryModal()" style="padding: 10px; background: #8e44ad; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">📖 적 도감</button>
+    </div>
 
 <div id="enemy-status-bar" style="display: none; background: #2c3e50; border: 3px solid #e74c3c; border-radius: 8px; padding: 15px; margin-bottom: 15px; color: white; text-align: center; box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3);">
     <div style="font-size: 1.2rem; font-weight: bold; margin-bottom: 8px;">

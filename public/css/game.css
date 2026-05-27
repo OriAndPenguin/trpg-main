@@ -238,6 +238,43 @@ li { margin-bottom: 10px; line-height: 1.5; }
     }
 }
 
+/* 헤더 좌측 액션 버튼 그룹 */
+.game-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.game-back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 5px;
+    background: #5D4037;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: bold;
+    text-decoration: none;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.2s;
+    line-height: 1;
+}
+
+.game-back-link:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+    .game-back-link {
+        padding: 8px 11px;
+        font-size: 0.9rem;
+    }
+}
+
 /* 장비 슬롯 */
 .equip-slot {
     width: 80px;
