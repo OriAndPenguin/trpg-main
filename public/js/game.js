@@ -50,21 +50,208 @@ function renderBestiary() {
     `).join('');
 }
 
-// 전투 팝업창 변수
+// ====================== 전투 팝업 시스템 ======================
 let combatWindow = null;
+let isCombatPopupOpen = false;            // 중복 표시 방지 가드
+let combatDismissedForEnemyName = null;   // 사용자가 닫은 적 이름 (같은 적 재팝업 방지)
+let suppressCombatPopupUntilNextUserAction = false; // 도망 직후 화면 내 재출현 방지
+let combatEndingInProgress = false; // 전투 종료 처리(서버 반영) 진행 중 — 재진입 팝업 방지
 
-function updateEnemyUI(enemyData) {
-    if (enemyData) {
-        if (!combatWindow || combatWindow.closed) {
-            combatWindow = window.open('/combat.html', 'CombatPopup', 'width=900,height=750,left=200,top=100,resizable=yes');
-        }
+function openCombatPopup() {
+    if (!combatWindow || combatWindow.closed) {
+        combatWindow = window.open(
+            `/combat.html?scenarioId=${encodeURIComponent(scenarioId)}`,
+            'CombatPopup',
+            'width=900,height=750,left=200,top=100,resizable=yes'
+        );
     } else {
+        combatWindow.focus();
+    }
+}
+
+// 전투 active 여부 판단 — 가능한 모든 서버 응답 형태 흡수
+function isCombatActive(data) {
+    if (!data) return false;
+    if (data.combatStarted === true) return true;
+    if (data.combat && data.combat.active === true) return true;
+    if (data.scenario && data.scenario.combat && data.scenario.combat.active === true) return true;
+    if (data.enemy && data.enemy.hp > 0) return true;
+    if (data.combatEnemy && data.combatEnemy.hp > 0) return true;
+    if (data.currentEnemy && data.currentEnemy.hp > 0) return true;
+    if (data.scenario && data.scenario.currentEnemy && data.scenario.currentEnemy.hp > 0) return true;
+    return false;
+}
+
+function extractCombatEnemy(data) {
+    if (!data) return null;
+    return (
+        data.currentEnemy ||
+        data.combatEnemy ||
+        data.enemy ||
+        (data.combat && data.combat.enemy) ||
+        (data.scenario && data.scenario.combat && data.scenario.combat.enemy) ||
+        (data.scenario && data.scenario.currentEnemy) ||
+        null
+    );
+}
+
+function showCombatPopup(enemy, { mode = 'start', fromEscape = false } = {}) {
+    if (!enemy || !enemy.name) return;
+    if (isCombatPopupOpen) return; // 이미 떠있으면 중복 생성 차단
+
+    const modal = document.getElementById('combat-alert-modal');
+    const titleEl = document.getElementById('combat-alert-title');
+    const descEl = document.getElementById('combat-alert-desc');
+    const nameEl = document.getElementById('combat-alert-name');
+    const hpEl = document.getElementById('combat-alert-hp');
+    if (!modal || !titleEl || !nameEl || !hpEl) return;
+
+    if (mode === 'resume') {
+        titleEl.innerText = '⚔️ 전투 재개';
+        if (descEl) descEl.innerText = fromEscape
+            ? '도망쳤던 전투에 다시 뛰어듭니다.'
+            : '아직 끝나지 않은 전투가 있습니다.';
+    } else {
+        titleEl.innerText = '⚔️ 전투 발생!';
+        if (descEl) descEl.innerText = '적이 앞을 가로막았습니다.';
+    }
+
+    nameEl.innerText = enemy.name;
+    const hp = (enemy.hp !== undefined) ? enemy.hp : '?';
+    const maxHp = (enemy.maxHp !== undefined) ? enemy.maxHp : (enemy.hp !== undefined ? enemy.hp : '?');
+    hpEl.innerText = `${hp} / ${maxHp}`;
+
+    modal.style.display = 'flex';
+    isCombatPopupOpen = true;
+}
+
+function hideCombatPopup() {
+    const modal = document.getElementById('combat-alert-modal');
+    if (modal) modal.style.display = 'none';
+    isCombatPopupOpen = false;
+}
+
+// 모든 전투 팝업 진입점 — 어디서 호출하든 안전하게 동작
+// options.context: 'chat' | 'load' | 'pageshow' | 'visibility'
+// options.mode: 강제 모드 지정 (선택)
+function handleCombatTrigger(data, options = {}) {
+    if (!data) return;
+    if (suppressCombatPopupUntilNextUserAction) return; // 도망 직후 화면에서는 잠시 차단
+
+    const active = isCombatActive(data);
+    const enemy = extractCombatEnemy(data);
+
+    // 전투 종료 → 모든 팝업/창 정리
+    if (!active || !enemy) {
+        hideCombatPopup();
+        combatDismissedForEnemyName = null;
         if (combatWindow && !combatWindow.closed) {
             combatWindow.close();
             combatWindow = null;
         }
+        return;
+    }
+
+    const context = options.context || 'chat';
+    const isNew = data.combatStarted === true;
+    const isResumedFromEscape = data.combatResumed === true;
+    const isReentry = (context === 'pageshow' || context === 'visibility' || context === 'load');
+
+    // 신규 전투 / 도망 후 재진입 / 페이지 재진입 이벤트 → dismiss 가드 리셋
+    if (isNew || isResumedFromEscape || isReentry) {
+        combatDismissedForEnemyName = null;
+    }
+
+    // 채팅 도중 사용자가 같은 적의 팝업을 이미 닫았다면 즉시 재표시 안 함
+    if (!isNew && !isResumedFromEscape && !isReentry && combatDismissedForEnemyName === enemy.name) {
+        return;
+    }
+
+    const mode = options.mode || (isNew ? 'start' : 'resume');
+    showCombatPopup(enemy, { mode, fromEscape: isResumedFromEscape });
+}
+
+// pageshow / visibilitychange 등 재진입 이벤트 → 서버에서 최신 시나리오 조회 후 트리거
+async function refreshCombatStateFromServer(context) {
+    if (!scenarioId || typeof Api === 'undefined') return;
+    if (combatEndingInProgress) return; // 전투 종료 처리 중에는 옛 상태로 재팝업 금지
+    try {
+        const data = await Api.getScenario(scenarioId);
+        window.currentEnemy = data.currentEnemy || null;
+        handleCombatTrigger(data, { context });
+    } catch (err) {
+        console.error('전투 상태 재조회 실패:', err);
     }
 }
+
+// 기존 호출부 호환용 — 통합 트리거로 위임
+function updateEnemyUI(enemyData) {
+    handleCombatTrigger({ currentEnemy: enemyData }, { context: 'load' });
+}
+
+// 🏃 도망치기 — UX상 팝업을 즉시 닫고, 그 다음 서버 상태 저장
+async function escapeCombat() {
+    if (!scenarioId) return;
+
+    const escapeBtn = document.getElementById('combat-alert-escape');
+    if (escapeBtn) escapeBtn.disabled = true;
+
+    // 1) 팝업/팝업창/플래그를 동기적으로 즉시 정리 (API 결과와 무관)
+    hideCombatPopup();
+    suppressCombatPopupUntilNextUserAction = true; // 도망 직후 화면 내 자동 재출현 방지
+    combatDismissedForEnemyName = null;            // 다음 재진입 의도 입력 시 다시 떠야 하므로 가드는 리셋
+    window.currentEnemy = null;
+    if (combatWindow && !combatWindow.closed) {
+        combatWindow.close();
+        combatWindow = null;
+    }
+
+    // 2) 서버에 escape 상태 저장
+    try {
+        const data = await Api.escapeCombat(scenarioId);
+        const enemyName = data && data.combat && data.combat.lastEnemy ? data.combat.lastEnemy.name : null;
+        const msg = enemyName
+            ? `당신은 ${enemyName}와(과)의 전투를 피했습니다. 원한다면 다시 맞설 수 있습니다.`
+            : '당신은 전투를 피했습니다. 원한다면 다시 맞설 수 있습니다.';
+        addMessage('시스템', msg);
+    } catch (err) {
+        console.error('전투 도망 처리 실패:', err);
+        addMessage('시스템', '도망 상태 저장에 실패했습니다. 다시 시도해주세요.');
+        // 실패해도 팝업은 이미 닫힌 상태 유지 — 사용자가 다음 행동으로 진행 가능
+    } finally {
+        if (escapeBtn) escapeBtn.disabled = false;
+    }
+}
+
+// 모달 버튼 + 재진입 이벤트 바인딩
+document.addEventListener('DOMContentLoaded', () => {
+    const startBtn = document.getElementById('combat-alert-start');
+    const escapeBtn = document.getElementById('combat-alert-escape');
+    if (startBtn) {
+        startBtn.addEventListener('click', () => {
+            openCombatPopup(); // 사용자 제스처 — 팝업 차단 회피
+            hideCombatPopup();
+            // dismiss 플래그는 설정하지 않음 (사용자가 전투에 들어갔으므로)
+        });
+    }
+    if (escapeBtn) {
+        escapeBtn.addEventListener('click', () => {
+            escapeCombat();
+        });
+    }
+});
+
+// 뒤로가기/앞으로가기 + bfcache 복원 — event.persisted 여부 무관하게 재확인
+window.addEventListener('pageshow', () => {
+    refreshCombatStateFromServer('pageshow');
+});
+
+// 탭이 다시 활성화될 때 — combat.html에서 game.html로 돌아온 케이스 커버
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        refreshCombatStateFromServer('visibility');
+    }
+});
 
 window.getPlayerStats = function() {
     let totalAtk = 5;
@@ -100,6 +287,8 @@ window.getPlayerInventory = function() {
 };
 
 window.finishCombat = function(enemyName, result, finalHp, usedItemsTag = "") {
+    combatEndingInProgress = true; // 종료 결과가 서버에 반영될 때까지 재진입 팝업 차단
+    hideCombatPopup();             // 진행 중이던 전투 알림 팝업 즉시 닫기
     window.currentEnemy = null;
     currentHp = finalHp;
     window.currentHp = finalHp;
@@ -109,13 +298,13 @@ window.finishCombat = function(enemyName, result, finalHp, usedItemsTag = "") {
     let itemTag = usedItemsTag ? ` ${usedItemsTag}` : "";
 
     if (result === 'kill') {
-        actionText = `[시스템] 로컬 전투 승리! 플레이어가 직접 ${enemyName}의 체력을 0 미만으로 깎아 처치했습니다. (남은 내 체력: ${finalHp}) 마스터는 전투 마무리를 멋지게 묘사하고, [전투종료] 태그와 함께 도감 전리품과 ${hpTag}${itemTag} 태그를 반드시 출력해 주세요.`;
+        actionText = `나는 방금 전투에서 ${enemyName}와(과) 직접 맞서 싸워 승리했고, 적을 쓰러뜨렸다. 남은 내 체력은 ${finalHp}이다.${itemTag} 이 전투의 결말과 그 직후 이어지는 상황을 마스터로서 생생하게 묘사하고, 도감을 참고해 전리품과 보상을 지급해줘. 응답 끝에 [전투종료], 보상이 있다면 [아이템획득: ...]·[금화: ...], 그리고 ${hpTag} 태그를 붙여줘.`;
     } else if (result === 'capture') {
-        actionText = `[시스템] 로컬 전투 생포! 플레이어가 ${enemyName}의 체력을 완벽하게 계산해 기절시켰습니다! (남은 내 체력: ${finalHp}) 마스터는 생포 과정을 묘사하고, [전투종료]와 함께 [아이템획득: 포획된 ${enemyName}|1], ${hpTag}${itemTag} 태그를 출력해 주세요.`;
+        actionText = `나는 방금 전투에서 ${enemyName}의 체력을 정확히 조절해 기절시켜 생포했다. 남은 내 체력은 ${finalHp}이다.${itemTag} 생포에 성공한 직후의 상황을 마스터로서 이어서 묘사해줘. 응답 끝에 [전투종료], [아이템획득: 포획된 ${enemyName}|1], 그리고 ${hpTag} 태그를 붙여줘.`;
     } else if (result === 'lose') {
-        actionText = `[시스템] 로컬 전투 패배... 플레이어가 ${enemyName}의 공격을 받고 체력이 0이 되어 쓰러졌습니다. 마스터는 캐릭터가 기절하거나 참혹하게 패배한 상황을 묘사하고, 페널티 상황을 연출해 주세요. [전투종료] 및 ${hpTag}${itemTag} 태그를 반드시 출력해 주세요.`;
+        actionText = `나는 방금 전투에서 ${enemyName}와(과) 싸우다 체력이 모두 떨어져 쓰러지고 말았다. 패배 직후의 상황과 그에 따른 시련이나 페널티를 마스터로서 이어서 묘사해줘. 응답 끝에 [전투종료]와 ${hpTag} 태그를 붙여줘.`;
     } else if (result === 'run') {
-        actionText = `[시스템] 로컬 전투 도주! 플레이어가 ${enemyName}에게서 도망쳤습니다. (남은 내 체력: ${finalHp}) 상황을 묘사하고 [전투종료] 처리해 주세요. ${hpTag}${itemTag}`;
+        actionText = `나는 방금 전투에서 ${enemyName}에게서 도망쳐 그 자리를 벗어났다. 남은 내 체력은 ${finalHp}이다. 도망친 직후의 긴박한 상황을 마스터로서 이어서 묘사해줘. 응답 끝에 [전투종료]와 ${hpTag} 태그를 붙여줘.`;
     }
 
     const chatInput = document.getElementById('chat-input') || document.querySelector('input[type="text"], textarea');
@@ -536,14 +725,15 @@ async function loadScenarioInfo() {
 
         currentBestiary = data.bestiary || {};
         window.currentEnemy = data.currentEnemy || null;
-        updateEnemyUI(window.currentEnemy);
-        currentEvents = data.questLines || [];
-        currentQuests = data.quests || {};
-        currentInventory = data.inventory || {};
-        currentEquipment = data.equipment || { "무기": "없음", "방어구": "없음", "장신구": "없음" };
-        currentBestiary = data.bestiary || {};
-        currentCharacters = data.characters || {};
-        currentParty = data.party || [];
+        handleCombatTrigger(data, { context: 'load' });
+        // 🛡️ 응답에 포함된 필드만 갱신 — 기존 상태 덮어쓰기 방지
+        if (data.questLines !== undefined) currentEvents = data.questLines;
+        if (data.quests !== undefined) currentQuests = data.quests;
+        if (data.inventory !== undefined) currentInventory = data.inventory;
+        if (data.equipment !== undefined) currentEquipment = data.equipment;
+        if (data.bestiary !== undefined) currentBestiary = data.bestiary;
+        if (data.characters !== undefined) currentCharacters = data.characters;
+        if (data.party !== undefined) currentParty = data.party;
 
         if (data.currentLocation) currentLocation = data.currentLocation;
         if (data.discoveredLocations) discoveredLocations = data.discoveredLocations;
@@ -609,6 +799,9 @@ async function send(message = null) {
     const userText = message !== null ? message : userInput.value.trim();
     if (!userText) return;
 
+    // 사용자가 새 행동을 입력하면 도망 직후 suppress 해제 → "다시 싸운다" 시 팝업 정상 표시
+    suppressCombatPopupUntilNextUserAction = false;
+
     if (message === null) {
         addMessage("나", userText);
         userInput.value = "";
@@ -631,17 +824,19 @@ async function send(message = null) {
         currentBestiary = data.bestiary || {};
 
         window.currentEnemy = data.currentEnemy || null;
-        updateEnemyUI(window.currentEnemy);
+        combatEndingInProgress = false; // 서버 응답 반영 완료 — 가드 해제
+        handleCombatTrigger(data, { context: 'chat' });
         renderInventoryContent();
-        currentEvents = data.questLines || [];
-        currentQuests = data.quests || {};
-        currentInventory = data.inventory || {};
+
+        // 🛡️ 응답에 포함된 필드만 갱신 — 누락된 필드 때문에 기존 상태가 지워지지 않도록 방어
+        if (data.questLines !== undefined) currentEvents = data.questLines;
+        if (data.quests !== undefined) currentQuests = data.quests;
+        if (data.inventory !== undefined) currentInventory = data.inventory;
+        if (data.equipment !== undefined) currentEquipment = data.equipment;
+        if (data.characters !== undefined) currentCharacters = data.characters;
+        if (data.party !== undefined) currentParty = data.party;
         if (data.currentLocation) currentLocation = data.currentLocation;
         if (data.discoveredLocations) discoveredLocations = data.discoveredLocations;
-        currentEquipment = data.equipment || { "무기": "없음", "방어구": "없음", "장신구": "없음" };
-
-        currentCharacters = data.characters || {};
-        currentParty = data.party || [];
 
         if (data.hp !== undefined) currentHp = data.hp;
         if (data.maxHp !== undefined) maxHp = data.maxHp;
@@ -654,6 +849,7 @@ async function send(message = null) {
         updateAllPanels();
     } catch (err) {
         hideLoading();
+        combatEndingInProgress = false; // 실패해도 가드는 풀어 다음 동작을 막지 않음
         console.error("❌ 통신 에러:", err);
         addMessage("시스템", "연결 에러가 발생했습니다.");
     }

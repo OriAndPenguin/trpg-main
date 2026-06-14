@@ -1,2 +1,5 @@
 .env
 node_modules/
+
+# Office 임시 잠금 파일
+~$*

@@ -40,6 +40,14 @@ const Api = {
         return res.json();
     },
 
+    async escapeCombat(scenarioId) {
+        const res = await fetch(`/api/scenarios/${scenarioId}/combat/escape`, {
+            method: 'POST'
+        });
+        if (!res.ok) throw new Error('전투 도주 실패');
+        return res.json();
+    },
+
     async addBestiary(scenarioId, monster) {
         const res = await fetch(`/api/scenario/${scenarioId}/bestiary`, {
             method: 'POST',

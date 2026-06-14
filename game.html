@@ -11,7 +11,7 @@
 <header>
     <div class="game-actions">
         <a href="/" class="game-back-link" aria-label="메인화면으로 돌아가기">← 돌아가기</a>
-        <button onclick="openBestiaryModal()" style="padding: 10px; background: #8e44ad; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">📖 적 도감</button>
+        <button onclick="openBestiaryModal()" class="btn-purple btn-sm">📖 적 도감</button>
     </div>
 
 <div id="enemy-status-bar" style="display: none; background: #2c3e50; border: 3px solid #e74c3c; border-radius: 8px; padding: 15px; margin-bottom: 15px; color: white; text-align: center; box-shadow: 0 4px 15px rgba(231, 76, 60, 0.3);">
@@ -28,12 +28,12 @@
     <div style="display: flex; align-items: center; gap: 15px;">
         <div onclick="location.href='/'" style="font-weight: bold; color: var(--accent-blue-gray); cursor: pointer; font-size: 1.2rem;">Gemini TRPG</div>
         <select id="model-select" style="background: var(--white); color: #333; border: 1px solid var(--accent-blue-gray); border-radius: 5px; padding: 5px;">
-            <option value="gpt-5.4-mini">gpt-5.4-mini</option>
-            <option value="gpt-5.4-nano">gpt-5.4-nano</option>
-            <option value="gpt-5.4">GPT-5.4</option>
+            <option value="claude-opus-4-8">Claude Opus 4.8</option>
+            <option value="claude-sonnet-4-6">Claude Sonnet 4.6</option>
+            <option value="claude-haiku-4-5">Claude Haiku 4.5</option>
         </select>
     </div>
-    <button onclick="clearLogs()" style="background: #c0392b; color: white; padding: 8px 15px; font-size: 0.9rem; height: auto;">대화 초기화</button>
+    <button onclick="clearLogs()" class="btn-danger btn-sm">대화 초기화</button>
 </header>
 
 <div id="game-container">
@@ -63,10 +63,10 @@
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 1rem; padding-bottom: 8px; border-bottom: 2px dashed #ccc;">
                 <span style="font-weight: bold; color: var(--text-black);">💰 소지 금화</span>
-                <span id="gold-value" style="font-weight: bold; color: #d35400;">0 G</span>
+                <span id="gold-value" style="font-weight: bold; color: var(--gold);">0 G</span>
             </div>
 
-            <button onclick="openSkillModal()" style="margin-top: 5px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent-blue-gray); color: white; border: 2px solid var(--white); border-radius: 8px; cursor: pointer; transition: 0.3s; padding: 12px; font-size: 1.05rem; font-weight: bold;">
+            <button onclick="openSkillModal()" class="btn-block" style="margin-top: 5px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--white); padding: 12px; font-size: 1.05rem;">
                 ✨ 스킬 및 특성 확인
             </button>
         </div>
@@ -83,7 +83,7 @@
         <div id="input-area">
             <input type="text" id="user-input" placeholder="시나리오를 진행하여 주세요.">
             <button id="send-btn">전송</button>
-            <button onclick="generateImage()" style="background: #e67e22;">그림</button>
+            <button onclick="generateImage()" class="btn-warning">그림</button>
         </div>
     </div>
 
@@ -94,45 +94,45 @@
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 10px; flex: 0.6;">
-            <button onclick="openInventoryModal()" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: #8D6E63; color: white; border: 2px solid var(--white); border-radius: 8px; cursor: pointer; transition: 0.3s;">
-                <span style="font-size: 1.8rem;">🎒</span>
-                <span style="font-weight: bold; font-size: 1.1rem;">장비 및 소지품</span>
+            <button onclick="openInventoryModal()" class="btn-tile btn-brown-light" style="flex: 1;">
+                <span class="tile-icon">🎒</span>
+                <span class="tile-label">장비 및 소지품</span>
             </button>
 
-            <button id="open-journal-btn" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: var(--accent-blue-gray); color: white; border: 2px solid var(--white); border-radius: 8px; cursor: pointer; transition: 0.3s;">
-                <span style="font-size: 1.8rem;">📖</span>
-                <span style="font-weight: bold; font-size: 1.1rem;">모험 일지 & 퀘스트</span>
+            <button id="open-journal-btn" class="btn-tile" style="flex: 1;">
+                <span class="tile-icon">📖</span>
+                <span class="tile-label">모험 일지 & 퀘스트</span>
             </button>
         </div>
     </div>
 </div>
 
-<div id="journal-modal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center;">
-    <div style="background: var(--bg-beige); width: 95%; max-width: 1100px; height: 80vh; border-radius: 12px; border: 4px solid var(--accent-blue-gray); display: flex; flex-direction: column; padding: 25px; box-shadow: 0 0 30px rgba(0,0,0,0.5);">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--accent-blue-gray); padding-bottom: 15px; margin-bottom: 20px;">
-                <h2 style="margin: 0; color: var(--text-black); display: flex; align-items: center; gap: 10px;">📖 모험 일지 (Adventure Journal)</h2>
-                <button onclick="closeJournal()" style="background: #c0392b; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; height: auto;">닫기</button>
+<div id="journal-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="width: 95%; max-width: 1100px; height: 80vh;">
+            <div class="modal-header">
+                <h2>📖 모험 일지 (Adventure Journal)</h2>
+                <button onclick="closeJournal()" class="btn-danger btn-sm">닫기</button>
             </div>
 
             <div style="flex: 1; display: flex; gap: 20px; overflow: hidden;">
 
                 <div style="flex: 1; display: flex; flex-direction: column;">
-                    <h3 style="color: #333; border-left: 5px solid var(--accent-blue-gray); padding-left: 10px;">📜 주요 사건 기록</h3>
-                    <div class="content-area" style="flex: 1; overflow-y: auto; background: var(--bg-light-gray); padding: 15px; border-radius: 8px;">
+                    <h3 class="modal-col-title">📜 주요 사건 기록</h3>
+                    <div class="content-area" style="flex: 1; padding: 15px; border-radius: 8px;">
                         <ul id="event-list-modal"></ul>
                     </div>
                 </div>
 
                 <div style="flex: 1; display: flex; flex-direction: column;">
-                    <h3 style="color: #333; border-left: 5px solid var(--accent-blue-gray); padding-left: 10px;">🎯 진행 중인 퀘스트</h3>
-                    <div class="content-area" style="flex: 1; overflow-y: auto; background: var(--bg-light-gray); padding: 15px; border-radius: 8px;">
+                    <h3 class="modal-col-title">🎯 진행 중인 퀘스트</h3>
+                    <div class="content-area" style="flex: 1; padding: 15px; border-radius: 8px;">
                         <div id="quest-list-modal"></div>
                     </div>
                 </div>
 
                 <div style="flex: 1.2; display: flex; flex-direction: column;">
-                    <h3 style="color: #333; border-left: 5px solid #27ae60; padding-left: 10px;">👤 인물 및 동료 사전</h3>
-                    <div class="content-area" style="flex: 1; overflow-y: auto; background: var(--bg-light-gray); padding: 15px; border-radius: 8px;">
+                    <h3 class="modal-col-title" style="border-left-color: var(--success);">👤 인물 및 동료 사전</h3>
+                    <div class="content-area" style="flex: 1; padding: 15px; border-radius: 8px;">
                         <div id="character-list-modal"></div>
                     </div>
                 </div>
@@ -141,27 +141,27 @@
     </div>
 </div>
 
-<div id="skill-modal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center;">
-    <div style="background: var(--bg-beige); width: 80%; max-width: 500px; max-height: 70vh; border-radius: 12px; border: 4px solid var(--accent-blue-gray); display: flex; flex-direction: column; padding: 25px; box-shadow: 0 0 30px rgba(0,0,0,0.5);">
+<div id="skill-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="width: 80%; max-width: 500px; max-height: 70vh;">
 
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--accent-blue-gray); padding-bottom: 15px; margin-bottom: 20px;">
-            <h2 style="margin: 0; color: var(--text-black); display: flex; align-items: center; gap: 10px;">✨ 보유 스킬 및 특성</h2>
-            <button onclick="closeSkillModal()" style="background: #c0392b; color: white; border: none; padding: 8px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; height: auto;">닫기</button>
+        <div class="modal-header">
+            <h2>✨ 보유 스킬 및 특성</h2>
+            <button onclick="closeSkillModal()" class="btn-danger btn-sm">닫기</button>
         </div>
 
-        <div class="content-area" style="flex: 1; overflow-y: auto; background: var(--white); padding: 15px; border-radius: 8px; border: 2px solid var(--accent-blue-gray);">
+        <div class="content-area" style="flex: 1; background: var(--white); padding: 15px; border-radius: 8px; border: 2px solid var(--accent-blue-gray);">
             <ul id="skill-list-modal" style="font-size: 1.1rem; line-height: 1.8; color: #333; font-weight: bold;">
                 </ul>
         </div>
     </div>
 </div>
 
-<div id="inventory-modal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); align-items: center; justify-content: center;">
-    <div style="background: var(--bg-beige); width: 95%; max-width: 850px; height: 90vh; border-radius: 15px; border: 4px solid #5D4037; display: flex; flex-direction: column; padding: 20px; box-shadow: 0 0 50px rgba(0,0,0,1);">
+<div id="inventory-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-card" style="width: 95%; max-width: 850px; height: 90vh; padding: 20px; border-color: var(--brown);">
 
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #5D4037; padding-bottom: 10px; margin-bottom: 15px;">
-            <h2 style="margin: 0; color: #3E2723;">🛡️ 캐릭터 장비 및 소지품</h2>
-            <button onclick="closeInventoryModal()" style="background: #c0392b; color: white; border: none; padding: 10px 25px; border-radius: 8px; cursor: pointer; font-weight: bold;">닫기</button>
+        <div class="modal-header" style="border-bottom-color: var(--brown);">
+            <h2>🛡️ 캐릭터 장비 및 소지품</h2>
+            <button onclick="closeInventoryModal()" class="btn-danger btn-sm">닫기</button>
         </div>
 
         <div style="flex: 1; display: flex; flex-direction: column; gap: 20px; overflow: hidden;">
@@ -186,9 +186,9 @@
             </div>
 
             <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-                <h3 style="margin-bottom: 10px; color: #3E2723; font-size: 1.1rem; border-left: 5px solid #5D4037; padding-left: 10px;">📦 가방 (아이템을 위로 드래그하세요)</h3>
+                <h3 class="modal-col-title" style="margin-bottom: 10px; font-size: 1.1rem; border-left-color: var(--brown);">📦 가방 (아이템을 위로 드래그하세요)</h3>
                 <div id="inventory-grid-modal" ondragover="handleDragOver(event)" ondrop="handleUnequipDrop(event)"
-                     style="flex: 1; overflow-y: auto; background: rgba(255,255,255,0.5); padding: 15px; border-radius: 10px; border: 2px solid #5D4037; display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: 100px; gap: 10px;">
+                     style="flex: 1; overflow-y: auto; background: rgba(255,255,255,0.5); padding: 15px; border-radius: 10px; border: 2px solid var(--brown); display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); grid-auto-rows: 100px; gap: 10px;">
                     </div>
             </div>
 
@@ -196,29 +196,47 @@
     </div>
 </div>
 
-<div id="bestiary-modal" style="display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center;">
-    <div style="background: var(--bg-beige); width: 95%; max-width: 650px; height: 85vh; padding: 20px; border-radius: 12px; border: 4px solid #8e44ad; display: flex; flex-direction: column;">
+<div id="bestiary-modal" class="modal-overlay" style="display: none; z-index: 10000;">
+    <div class="modal-card" style="width: 95%; max-width: 650px; height: 85vh; padding: 20px; border-color: var(--purple);">
 
-        <h2 style="margin-top: 0; color: #333; border-bottom: 2px solid #8e44ad; padding-bottom: 10px;">📖 세계관 몬스터 도감</h2>
+        <h2 style="margin-top: 0; color: #333; border-bottom: 2px solid var(--purple); padding-bottom: 10px;">📖 세계관 몬스터 도감</h2>
 
         <div style="background: white; padding: 15px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #ccc; flex-shrink: 0;">
             <h4 style="margin: 0 0 10px 0;">➕ 새로운 몬스터 창조</h4>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <input type="text" id="new-mob-name" placeholder="이름" style="padding: 6px;">
-                <input type="number" id="new-mob-hp" placeholder="체력(HP)" style="padding: 6px;">
-                <input type="number" id="new-mob-atk" placeholder="공격력" style="padding: 6px;">
-                <input type="number" id="new-mob-def" placeholder="방어력" style="padding: 6px;">
-                <input type="text" id="new-mob-loot" placeholder="전리품 태그 포함" style="padding: 6px;">
-                <input type="number" id="new-mob-gold" placeholder="골드" style="padding: 6px;">
+                <input type="text" id="new-mob-name" placeholder="이름" class="form-input">
+                <input type="number" id="new-mob-hp" placeholder="체력(HP)" class="form-input">
+                <input type="number" id="new-mob-atk" placeholder="공격력" class="form-input">
+                <input type="number" id="new-mob-def" placeholder="방어력" class="form-input">
+                <input type="text" id="new-mob-loot" placeholder="전리품 태그 포함" class="form-input">
+                <input type="number" id="new-mob-gold" placeholder="골드" class="form-input">
             </div>
-            <button onclick="addNewMonster()" style="width: 100%; margin-top: 10px; background: #27ae60; color: white; padding: 8px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">몬스터 등록</button>
+            <button onclick="addNewMonster()" class="btn-success btn-block btn-sm" style="margin-top: 10px;">몬스터 등록</button>
         </div>
 
         <h4 style="margin: 10px 0 5px 0;">📜 현재 등록된 적들</h4>
-        <div id="bestiary-list" style="flex: 1; overflow-y: auto; background: rgba(255,255,255,0.6); border: 1px solid #8e44ad; border-radius: 8px; padding: 10px;">
+        <div id="bestiary-list" style="flex: 1; overflow-y: auto; background: rgba(255,255,255,0.6); border: 1px solid var(--purple); border-radius: 8px; padding: 10px;">
             </div>
 
-        <button onclick="document.getElementById('bestiary-modal').style.display='none'" style="width: 100%; margin-top: 15px; background: #c0392b; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">닫기</button>
+        <button onclick="document.getElementById('bestiary-modal').style.display='none'" class="btn-danger btn-block btn-sm" style="margin-top: 15px;">닫기</button>
+    </div>
+</div>
+
+<div id="combat-alert-modal" class="combat-alert" role="dialog" aria-modal="true" aria-labelledby="combat-alert-title" style="display: none;">
+    <div class="combat-alert-card">
+        <div id="combat-alert-title" class="combat-alert-title">⚔️ 전투 발생!</div>
+        <div class="combat-alert-enemy">
+            <div class="combat-alert-name" id="combat-alert-name">알 수 없는 적</div>
+            <div class="combat-alert-hp">
+                <span>❤️</span>
+                <span id="combat-alert-hp">-- / --</span>
+            </div>
+        </div>
+        <div class="combat-alert-desc" id="combat-alert-desc">적이 나타났습니다. 전투를 시작하시겠습니까?</div>
+        <div class="combat-alert-actions">
+            <button id="combat-alert-escape" type="button" class="combat-alert-btn ghost">🏃 도망치기</button>
+            <button id="combat-alert-start" type="button" class="combat-alert-btn primary">⚔️ 전투 시작</button>
+        </div>
     </div>
 </div>
 

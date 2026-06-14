@@ -11,7 +11,28 @@
       "PowerShell(npm start *)",
       "PowerShell(try { \\(Invoke-WebRequest -Uri \"http://localhost:8080/css/create.css\" -UseBasicParsing -TimeoutSec 5\\).StatusCode | ForEach-Object { \"create.css HTTP $_\" } } catch { \"create.css ERROR: $_\" }; try { $r = Invoke-WebRequest -Uri \"http://localhost:8080/\" -UseBasicParsing -TimeoutSec 5; \"/ HTTP $\\($r.StatusCode\\)\" } catch { \"/ ERROR\" })",
       "Bash(kill %1)",
-      "Bash(pkill -f \"node server.js\")"
+      "Bash(pkill -f \"node server.js\")",
+      "PowerShell(node -c routes/chat.js; node -c routes/scenario.js; node -c public/js/game.js; \"OK\")",
+      "PowerShell(node -c public/js/game.js; \"OK\")",
+      "PowerShell(node -c routes/chat.js; node -c routes/scenario.js; node -c models/Scenario.js; node -c public/js/game.js; \"OK\")",
+      "PowerShell(node -c routes/combat.js; node -c public/js/game.js; node -c public/js/api.js; \"OK\")",
+      "PowerShell(try { Invoke-WebRequest -Uri \"http://localhost:8080/api/scenarios/000000000000000000000000/combat/escape\" -Method POST -UseBasicParsing -TimeoutSec 5 } catch { $body = $null; try { $reader = New-Object IO.StreamReader\\($_.Exception.Response.GetResponseStream\\(\\)\\); $body = $reader.ReadToEnd\\(\\) } catch {}; \"Body: $body\" })",
+      "Bash(taskkill //F //IM node.exe)",
+      "PowerShell(node -c routes/chat.js; node -c public/js/game.js; \"OK\")",
+      "Bash(node server.js)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:8080/)",
+      "Skill(claude-api)",
+      "Skill(claude-api:*)",
+      "Bash(node -e \"const A=require\\('@anthropic-ai/sdk'\\); const c=new A\\({apiKey:'x'}\\); console.log\\('client ok, messages:', typeof c.messages.create\\);\")",
+      "Bash(node -e \"require\\('dotenv'\\).config\\(\\); require\\('./routes/chat.js'\\); console.log\\('chat.js loads OK'\\);\")",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" --max-time 5 http://localhost:8080/)",
+      "Bash(curl -s --max-time 10 -X POST http://localhost:8080/api/chat -H \"Content-Type: application/json\" -d '{\"scenarioId\":\"000000000000000000000000\",\"userMessage\":\"테스트\"}' -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(node -e ' *)",
+      "Bash(command -v pandoc)",
+      "Bash(pandoc --version)",
+      "Bash(echo \"pandoc OK: $\\(pandoc --version)",
+      "Bash(python md2docx.py)",
+      "Bash(node -e \"require\\('dotenv'\\).config\\(\\); require\\('./routes/chat.js'\\); require\\('./routes/combat.js'\\); console.log\\('chat.js / combat.js 로드 OK'\\);\")"
     ]
   }
 }
