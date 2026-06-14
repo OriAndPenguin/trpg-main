@@ -28,7 +28,14 @@ router.get('/api/scenario/:id', async (req, res) => {
             characters: (scenario.characters && typeof scenario.characters.entries === 'function')
                 ? Object.fromEntries(scenario.characters.entries())
                 : (scenario.characters || {}),
-            currentEnemy: scenario.currentEnemy || null
+            currentEnemy: scenario.currentEnemy || null,
+            combatStarted: false,
+            combatResumed: false,
+            combat: {
+                active: !!(scenario.currentEnemy && (scenario.currentEnemy.hp === undefined || scenario.currentEnemy.hp > 0)),
+                enemy: scenario.currentEnemy || null,
+                lastEnemy: scenario.lastCombatEnemy || null
+            }
         });
     } catch (err) {
         console.error("시나리오 로드 에러:", err);

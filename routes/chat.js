@@ -1,7 +1,7 @@
 const express = require('express');
 const Scenario = require('../models/Scenario');
 const Message = require('../models/Message');
-const { openai } = require('../config/openai');
+const { anthropic } = require('../config/anthropic');
 
 const router = express.Router();
 
@@ -27,6 +27,23 @@ router.post('/api/chat', async (req, res) => {
     try {
         const scenario = await Scenario.findById(scenarioId);
         if (!scenario) return res.status(404).send("시나리오 없음");
+
+        // 🔁 [재진입 감지] 도망쳐서 보존된 lastCombatEnemy가 있고,
+        // 유저가 다시 싸우려는 의도를 표현했으면 전투 복원
+        let combatResumedThisTurn = false;
+        const reentryRegex = /(다시\s*싸|다시\s*전투|전투\s*재개|다시\s*맞|다시\s*공격|놈과\s*다시|그\s*적과|아까\s*그\s*적|추격|도망친\s*곳으로\s*돌아|적에게\s*돌아|적과\s*다시|fight\s*again|resume\s*combat|attack\s*again|re-?engage)/i;
+        if (
+            userMessage &&
+            !scenario.currentEnemy &&
+            scenario.lastCombatEnemy &&
+            scenario.lastCombatEnemy.hp > 0 &&
+            reentryRegex.test(userMessage)
+        ) {
+            scenario.currentEnemy = scenario.lastCombatEnemy;
+            scenario.lastCombatEnemy = null;
+            combatResumedThisTurn = true;
+            console.log(`🔁 시스템: 도망쳤던 [${scenario.currentEnemy.name}] 전투를 재개합니다.`);
+        }
 
         const messageCount = await Message.countDocuments({ scenarioId });
         const isFirstMessage = (messageCount === 0);
@@ -127,23 +144,22 @@ router.post('/api/chat', async (req, res) => {
         - (🚨매우 중요: 플레이어는 스킬을 최대 '4개'까지만 가질 수 있습니다. 4개가 꽉 찼는데 새 스킬을 배우려 한다면, 반드시 기존 스킬 중 하나를 잊어야 한다고 경고하고, 어떤 스킬을 지울지 물어보세요. 플레이어가 지울 스킬을 선택하면 대답 끝에 [스킬삭제: 기존스킬명]과 [스킬획득: 새스킬명(숫자)]를 같이 적어주세요.)
         ${combatInfo}
 
-        [⚔️ 전투 전용 태그 규칙 - 반드시 지키세요]
-        - 전투 시작 시: [전투시작: 몬스터명] (반드시 도감에 있는 몬스터만 스폰하세요)
-        - 전투 중 적 피해 발생 시: [적체력: 남은체력숫자] (직접 계산해서 남은 체력을 적으세요)
-        - 적 사망 시: [전투종료] 태그를 적고, 도감을 참고하여 적절한 [아이템획득: ...]과 [금화: ...] 태그로 전리품을 반드시 지급하세요.
+        [⚔️ 전투 진행 규칙 - 반드시 순서대로 지키세요]
+        1) 적이 등장하면: 적의 등장을 긴장감 있게 묘사한 뒤, 플레이어에게 "싸울지 / 피할지 / 대화하거나 다른 행동을 할지"를 반드시 물어보세요. 마스터가 일방적으로 전투를 시작하거나 전투 결과를 정하면 안 됩니다.
+        2) 플레이어가 '싸우겠다'고 선택한 그 턴에만: 응답에 [전투시작: 몬스터명] 태그를 출력하세요. (반드시 도감에 있는 몬스터만. 도감에 없으면 먼저 [도감등록: ...]으로 등록 후 시작) 이 태그가 출력되면 별도의 '전투 창'이 자동으로 열려 실제 전투가 진행됩니다.
+        3) 실제 전투(공격·스킬·회복·도망)는 '전투 창'에서 플레이어가 직접 진행합니다. 그러므로 마스터는 전투 중간 과정이나 승패를 임의로 묘사하거나 결정하지 마세요.
+        4) 전투가 끝나면, 플레이어가 전투 창에서 직접 만들어낸 '전투 결과'(승리·생포·패배·도주)가 플레이어의 행동 메시지로 전달됩니다. 이것은 플레이어 본인이 주사위/전투를 통해 만든 정당한 결과이므로 절대 거부하거나 다시 선택지를 묻지 말고, 그 결과에 자연스럽게 이어지는 상황을 마스터로서 생생하고 명확하게 묘사하세요. 그리고 응답 끝에 [전투종료] 태그와, 승리·생포 시 도감 기반 [아이템획득: ...]·[금화: ...] 보상 태그, 전달된 [체력: 숫자] 태그를 출력하세요.
+        - 전투 중 적의 남은 체력을 표시할 필요가 있을 때만: [적체력: 남은체력숫자]
         `;
 
-        const systemMessage = {
-            role: "system",
-            content: systemInstruction + "\n" + statusSnapshot + (diceResultText || "")
-        };
+        const systemContent = systemInstruction + "\n" + statusSnapshot + (diceResultText || "");
 
         const prevMessages = await Message.find({ scenarioId }).sort({ createdAt: -1 }).limit(5);
         const history = prevMessages.reverse()
             .filter(msg => msg.content && !msg.content.startsWith('data:image') && !msg.content.startsWith('http'))
             .map(msg => ({ role: msg.role, content: msg.content }));
 
-        let finalMessages = [systemMessage];
+        let finalMessages = [];
         if (isFirstMessage) {
             finalMessages.push({
                 role: "user",
@@ -157,19 +173,27 @@ router.post('/api/chat', async (req, res) => {
             finalMessages.push({ role: "user", content: userMessage || "게임을 계속해줘." });
         }
 
+        // Anthropic 메시지는 user 역할로 시작해야 함 — 선행 assistant 메시지 제거
+        while (finalMessages.length > 0 && finalMessages[0].role === 'assistant') {
+            finalMessages.shift();
+        }
+
         console.log("\n================ [🤖 AI 호출 프롬프트] ================");
         console.log(`순번: ${messageCount + 1} / 주사위: ${diceRoll || '없음'} / 요약요청: ${shouldSummarize}`);
         console.log(finalMessages);
 
-        const targetModel = model || "gpt-4o-mini";
-        const response = await openai.chat.completions.create({
+        const targetModel = model || "claude-opus-4-8";
+        const response = await anthropic.messages.create({
             model: targetModel,
-            messages: finalMessages,
             max_tokens: 1000,
-            temperature: 0.8
+            system: systemContent,
+            messages: finalMessages
         });
 
-        let rawReply = response.choices[0].message.content;
+        let rawReply = response.content
+            .filter(block => block.type === 'text')
+            .map(block => block.text)
+            .join('');
         let aiReplyWithDice = isAction ? `🎲 주사위 판정: ${diceRoll}\n\n${rawReply}` : rawReply;
 
         let isUpdated = false;
@@ -198,12 +222,14 @@ router.post('/api/chat', async (req, res) => {
             isUpdated = true;
         }
 
+        let combatStartedThisTurn = false;
         const combatStartMatch = rawReply.match(/\[전투시작:\s*(.*?)\]/);
         if (combatStartMatch) {
             const enemyName = combatStartMatch[1].trim();
             if (currentBestiary[enemyName]) {
                 scenario.currentEnemy = { ...currentBestiary[enemyName], name: enemyName, maxHp: currentBestiary[enemyName].hp };
                 isUpdated = true;
+                combatStartedThisTurn = true;
                 console.log(`⚔️ 시스템: [${enemyName}] 와(과)의 전투가 시작되었습니다!`);
             } else {
                 console.log(`⚠️ 시스템 방어: 도감에 없는 몬스터(${enemyName})와 전투를 시도하여 무시했습니다.`);
@@ -216,7 +242,21 @@ router.post('/api/chat', async (req, res) => {
             isUpdated = true;
         }
 
-        if (rawReply.includes("[전투종료]") || (scenario.currentEnemy && scenario.currentEnemy.hp <= 0)) {
+        // 🛡️ 전투 창에서 이미 승부가 난 경우(승리/생포/패배/도주) — AI가 [전투종료] 태그를
+        //    빠뜨려도 서버가 확실히 전투를 종료시켜 전투 팝업이 반복적으로 뜨는 문제를 방지
+        const isLocalCombatFinish = userMessage && /방금\s*전투에서/.test(userMessage);
+
+        if (rawReply.includes("[전투종료]") || isLocalCombatFinish || (scenario.currentEnemy && scenario.currentEnemy.hp <= 0)) {
+            const isEscape = (
+                (userMessage && /방금\s*전투에서[\s\S]*도망/.test(userMessage)) ||
+                rawReply.includes("[전투이탈]")
+            );
+            if (isEscape && scenario.currentEnemy && scenario.currentEnemy.hp > 0) {
+                scenario.lastCombatEnemy = scenario.currentEnemy;
+                console.log(`🏃 시스템: [${scenario.currentEnemy.name}]에게서 도망. 적 정보 보존.`);
+            } else {
+                scenario.lastCombatEnemy = null;
+            }
             scenario.currentEnemy = null;
             isUpdated = true;
         }
@@ -419,7 +459,11 @@ router.post('/api/chat', async (req, res) => {
                     gold: scenario.gold,
                     skills: scenario.skills,
                     bestiary: scenario.bestiary ? Object.fromEntries(scenario.bestiary.entries()) : {},
-                    currentEnemy: scenario.currentEnemy
+                    currentEnemy: scenario.currentEnemy,
+                    lastCombatEnemy: scenario.lastCombatEnemy,
+                    // 🐛 [버그수정] characters / party 가 $set 에 누락되어 인물·동료가 영구 저장되지 않던 문제 수정
+                    characters: scenario.characters ? Object.fromEntries(scenario.characters.entries()) : {},
+                    party: scenario.party || []
                 }
             });
         }
@@ -434,7 +478,8 @@ router.post('/api/chat', async (req, res) => {
 
             diceValue: diceRoll,
             questLines: scenario.questLines,
-            qquests: scenario.quests ? Object.fromEntries(scenario.quests.entries()) : {},
+            // 🐛 [버그수정] 키 오타(qquests → quests) — 클라이언트가 data.quests 를 읽도록 일치
+            quests: scenario.quests ? Object.fromEntries(scenario.quests.entries()) : {},
             inventory: scenario.inventory ? Object.fromEntries(scenario.inventory.entries()) : {},
             currentLocation: scenario.currentLocation,
             equipment: scenario.equipment ? Object.fromEntries(scenario.equipment.entries()) : { "무기": "없음", "방어구": "없음", "장신구": "없음" },
@@ -445,7 +490,14 @@ router.post('/api/chat', async (req, res) => {
             playerImageUrl: scenario.playerImageUrl,
             skills: scenario.skills || [],
             bestiary: scenario.bestiary ? Object.fromEntries(scenario.bestiary.entries()) : {},
-            currentEnemy: scenario.currentEnemy || null
+            currentEnemy: scenario.currentEnemy || null,
+            combatStarted: combatStartedThisTurn,
+            combatResumed: combatResumedThisTurn,
+            combat: {
+                active: !!(scenario.currentEnemy && (scenario.currentEnemy.hp === undefined || scenario.currentEnemy.hp > 0)),
+                enemy: scenario.currentEnemy || null,
+                lastEnemy: scenario.lastCombatEnemy || null
+            }
         });
 
     } catch (error) {
@@ -473,7 +525,8 @@ router.delete('/api/chat/:scenarioId', async (req, res) => {
                 currentLocation: "시작 지점",
                 discoveredLocations: [],
                 bestiary: {},
-                currentEnemy: null
+                currentEnemy: null,
+                lastCombatEnemy: null
             }
         });
 

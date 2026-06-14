@@ -49,6 +49,42 @@ router.post('/api/scenario/:id/equip', async (req, res) => {
     }
 });
 
+// 🏃 도망치기 — 현재 적 정보를 lastCombatEnemy로 보존하고 currentEnemy를 비움
+router.post('/api/scenarios/:id/combat/escape', async (req, res) => {
+    try {
+        const scenario = await Scenario.findById(req.params.id);
+        if (!scenario) return res.status(404).send("시나리오 없음");
+
+        if (!scenario.currentEnemy) {
+            return res.json({
+                success: true,
+                escaped: false,
+                message: '진행 중인 전투가 없습니다.',
+                combat: { active: false, enemy: null, lastEnemy: scenario.lastCombatEnemy || null }
+            });
+        }
+
+        scenario.lastCombatEnemy = scenario.currentEnemy;
+        scenario.currentEnemy = null;
+        await scenario.save();
+
+        console.log(`🏃 시스템: [${scenario.lastCombatEnemy.name}]에게서 도망. (API)`);
+
+        res.json({
+            success: true,
+            escaped: true,
+            combat: {
+                active: false,
+                enemy: null,
+                lastEnemy: scenario.lastCombatEnemy
+            }
+        });
+    } catch (err) {
+        console.error("도망 처리 에러:", err);
+        res.status(500).send(err.message);
+    }
+});
+
 router.post('/api/scenario/:id/bestiary', async (req, res) => {
     try {
         const { name, hp, attack, defense, loot, gold } = req.body;

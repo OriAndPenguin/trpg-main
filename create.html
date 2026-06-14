@@ -1,60 +1,114 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>새 시나리오 만들기 - Gemini TRPG</title>
-    <style>
-        body { background: #121212; color: white; font-family: sans-serif; padding: 50px; }
-        .container { max-width: 600px; margin: 0 auto; background: #1e1e1e; padding: 30px; border-radius: 15px; }
-        input, textarea { width: 100%; padding: 12px; margin: 10px 0; background: #333; border: 1px solid #444; color: white; border-radius: 5px; }
-        button { width: 100%; padding: 15px; background: #6c5ce7; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        label { color: #b3b3b3; font-size: 0.9rem; }
-    </style>
+    <link rel="stylesheet" href="/css/create.css">
 </head>
 <body>
-    <div class="container">
-        <h2>📜 새 시나리오 생성</h2>
-        <label>시나리오 제목</label>
-        <input type="text" id="title" placeholder="예: 무너진 왕국의 비밀">
-        
-        <label>세계관 설정 (AI 마스터의 지침이 됩니다)</label>
-        <textarea id="worldSetting" rows="5" placeholder="시대적 배경, 마법의 유무 등을 적어주세요..."></textarea>
-        
-        <label>나의 캐릭터 정보</label>
-        <textarea id="charInfo" rows="3" placeholder="이름, 직업, 특징 등..."></textarea>
 
-        <div class="form-group">
-    <label for="appearance">캐릭터 외형 묘사 👤</label>
-    <textarea id="appearance" placeholder="예: 은발의 긴 머리, 붉은 눈동자, 낡은 검은색 가죽 갑옷을 입고 있는 날카로운 인상의 전사" required></textarea>
-</div>
-
-<div class="form-group">
-    <label for="artStyle">초상화 화풍 (그림 스타일) 🎨</label>
-    <select id="artStyle" required>
-        <option value="고품질의 다크 판타지 유화 스타일, 세밀한 붓터치, 걸작">다크 판타지 유화</option>
-        <option value="고해상도 실사 사진 스타일, 8k 해상도, 시네마틱 조명">실사 사진 (Photo)</option>
-        <option value="수려한 일본 애니메이션 스타일, 지브리 스튜디오 화풍, 아름다운 색채">애니메이션 스타일</option>
-        <option value="고전 TRPG 흑백 펜화 스케치 스타일, 잉크 드로잉">클래식 펜화</option>
-        <option value="화려하고 몽환적인 수채화 일러스트 스타일">몽환적인 수채화</option>
-    </select>
-</div>
-
-
-        
-        <button onclick="submitScenario()">모험 시작하기</button>
+<header class="app-header">
+    <a href="/" class="logo">Gemini TRPG</a>
+    <div class="header-actions">
+        <a href="/" class="btn btn-ghost" style="min-width:0; padding:8px 14px; height:auto; font-size:0.9rem;">← 홈으로</a>
     </div>
+</header>
 
-    <script>
-        async function submitScenario() {
-               const data = {
-                title: document.getElementById('title').value,
-                worldSetting: document.getElementById('worldSetting').value,
-                characterInfo: document.getElementById('charInfo').value,
-                appearance: document.getElementById('appearance').value,  // 👈 처음에 같이 선언!
-                artStyle: document.getElementById('artStyle').value       // 👈 처음에 같이 선언!
-            };
-            
+<main class="page-container">
+    <h1 class="page-title">📜 새 시나리오 생성</h1>
+    <p class="page-description">AI 마스터와 함께 플레이할 새로운 TRPG 세계를 설계하세요.</p>
+
+    <div id="alert-box" class="alert" role="alert"></div>
+
+    <form id="scenario-form" class="form-card" novalidate>
+        <div class="form-section">
+            <div class="form-group">
+                <label class="form-label" for="title">시나리오 제목</label>
+                <span class="form-helper">한 줄로 모험의 분위기를 드러내는 제목을 적어주세요.</span>
+                <input type="text" id="title" class="form-control" placeholder="예: 무너진 왕국의 비밀" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="worldSetting">세계관 / 배경</label>
+                <span class="form-helper">시대, 마법 유무, 주요 세력 등 AI 마스터의 운영 지침이 됩니다.</span>
+                <textarea id="worldSetting" class="textarea-control" rows="5"
+                    placeholder="검과 마법이 공존하는 중세 대륙. 천 년 전 봉인된 고대 용이 다시 깨어났다는 소문이 돈다..."></textarea>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <div class="form-group">
+                <label class="form-label" for="charInfo">주인공 설정</label>
+                <span class="form-helper">이름, 직업, 성격, 짊어진 사연 등을 자유롭게 적어주세요.</span>
+                <textarea id="charInfo" class="textarea-control" rows="3"
+                    placeholder="이름: 카엘 / 직업: 떠돌이 검사 / 잃어버린 동생을 찾아 여정을 시작한 남자"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="appearance">👤 캐릭터 외형 묘사</label>
+                <span class="form-helper">초상화 생성에 사용됩니다. 눈/머리/복장/분위기를 짧게 묘사하세요.</span>
+                <textarea id="appearance" class="textarea-control" rows="3"
+                    placeholder="은발의 긴 머리, 붉은 눈동자, 낡은 검은색 가죽 갑옷을 입은 날카로운 인상의 전사" required></textarea>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="artStyle">🎨 초상화 화풍</label>
+                <span class="form-helper">AI가 그림을 생성할 때 사용할 미술 스타일을 선택하세요.</span>
+                <select id="artStyle" class="form-control" required>
+                    <option value="고품질의 다크 판타지 유화 스타일, 세밀한 붓터치, 걸작">다크 판타지 유화</option>
+                    <option value="고해상도 실사 사진 스타일, 8k 해상도, 시네마틱 조명">실사 사진 (Photo)</option>
+                    <option value="수려한 일본 애니메이션 스타일, 지브리 스튜디오 화풍, 아름다운 색채">애니메이션 스타일</option>
+                    <option value="고전 TRPG 흑백 펜화 스케치 스타일, 잉크 드로잉">클래식 펜화</option>
+                    <option value="화려하고 몽환적인 수채화 일러스트 스타일">몽환적인 수채화</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a href="/" class="btn btn-ghost">취소</a>
+            <button type="submit" id="submit-btn" class="btn btn-primary">⚔️ 모험 시작하기</button>
+        </div>
+    </form>
+</main>
+
+<script>
+    const form = document.getElementById('scenario-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const alertBox = document.getElementById('alert-box');
+
+    function showAlert(message, type = 'error') {
+        alertBox.textContent = message;
+        alertBox.classList.remove('alert-error', 'alert-success', 'alert-info');
+        alertBox.classList.add(`alert-${type}`, 'show');
+    }
+
+    function hideAlert() {
+        alertBox.classList.remove('show');
+    }
+
+    async function submitScenario() {
+        hideAlert();
+
+        const data = {
+            title: document.getElementById('title').value.trim(),
+            worldSetting: document.getElementById('worldSetting').value.trim(),
+            characterInfo: document.getElementById('charInfo').value.trim(),
+            appearance: document.getElementById('appearance').value.trim(),
+            artStyle: document.getElementById('artStyle').value
+        };
+
+        if (!data.title) {
+            showAlert('시나리오 제목을 입력해주세요.', 'error');
+            return;
+        }
+
+        const originalText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'AI 마스터가 세계를 준비하고 있습니다...';
+        showAlert('시나리오 생성 중...', 'info');
+
+        try {
             const response = await fetch('/api/scenarios', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -62,12 +116,30 @@
             });
 
             if (response.ok) {
-                alert("시나리오가 저장되었습니다!");
-                location.href = '/'; // 홈으로 이동
+                showAlert('시나리오가 저장되었습니다! 홈으로 이동합니다.', 'success');
+                setTimeout(() => { location.href = '/'; }, 500);
+            } else if (response.status === 401) {
+                showAlert('로그인이 필요합니다. 홈에서 로그인 후 다시 시도해주세요.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
             } else {
-                alert("저장 실패 (로그인 상태를 확인하세요)");
+                showAlert('저장에 실패했습니다. 잠시 후 다시 시도해주세요.', 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
             }
+        } catch (err) {
+            console.error(err);
+            showAlert('서버와 통신할 수 없습니다. 네트워크 상태를 확인해주세요.', 'error');
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
         }
-    </script>
+    }
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitScenario();
+    });
+</script>
+
 </body>
 </html>

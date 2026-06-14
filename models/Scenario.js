@@ -26,6 +26,7 @@ const ScenarioSchema = new mongoose.Schema({
     artStyle: { type: String, default: "고품질의 다크 판타지 유화 스타일, 걸작" },
     bestiary: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
     currentEnemy: { type: mongoose.Schema.Types.Mixed, default: null },
+    lastCombatEnemy: { type: mongoose.Schema.Types.Mixed, default: null },
     createdAt: { type: Date, default: Date.now }
 });
 

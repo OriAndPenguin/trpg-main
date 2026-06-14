@@ -15,6 +15,9 @@ const combatRoutes = require('./routes/combat');
 
 const app = express();
 
+// 배포 환경(프록시 뒤)에서 https·도메인 인식 → Google OAuth 콜백/쿠키 정상 동작
+app.set('trust proxy', 1);
+
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static('public'));
